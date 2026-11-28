@@ -178,6 +178,7 @@ function dash(note){
 
   const lastAny = ROWS[0], lastRecv = ROWS.reduce((m,r)=>Math.max(m,new Date(r.received).getTime()||0),0);
   const latestStat = ROWS.find(r=>r.extra&&r.extra.mastered!==undefined);
+  const recentReset = ROWS.find(r=>r.type==="reset" && r.t>Date.now()-7*864e5);
 
   const selKey = SEL||tk, selRows = (byDay[selKey]||[]).slice().sort((a,b)=>a.t-b.t);
 
@@ -185,6 +186,7 @@ function dash(note){
   <header><h1>📊 YSchool<small>연성이 공부 기록</small></h1>
     <button class="ib" id="rf" title="새로고침">↻</button><button class="ib" id="cf" title="설정">⚙︎</button></header>
   ${note?`<div class="card" style="background:var(--warnbg);font-size:13px">${esc(note)}</div>`:""}
+  ${recentReset?`<div class="card" style="background:#fee2e2;font-size:13px">⚠️ ${esc(recentReset.local.slice(5))}에 ${esc(SUBJECT_KO[recentReset.subject]||recentReset.subject)} 진도가 초기화됐어요 (${recentReset.mode==="all"?"전체":`스테이지 ${esc(recentReset.stage)}`}).</div>`:""}
 
   <div class="card"><h2><span>오늘 · ${dayLabel(tk)}</span><span>${streak?`🔥 ${streak}일 연속`:""}</span></h2>
     <div class="slots">${SLOTS.map(s=>{const rs=today.filter(r=>r.slot===s.k), st=slotState(rs), sm=summarize(rs);
@@ -214,6 +216,8 @@ function dash(note){
   <div class="card" id="detail"><h2><span>${dayLabel(selKey)} 기록</span></h2>
     ${selRows.length? `<div class="list">${selRows.map(r=>{
       const subj = SUBJECT_KO[r.subject]||r.subject||"";
+      if(r.type==="reset") return `<div><span class="tm">${esc(r.hm)}</span><span class="ti" style="color:var(--bad)">⚠️ 진도 초기화 · ${r.mode==="all"?"전체":`스테이지 ${esc(r.stage)}`}
+        <small>${esc(subj)} · 초기화 전 ${esc(r.extra.xpBefore??"–")} XP, 마스터 ${esc(r.extra.masteredBefore??"–")}개</small></span></div>`;
       if(r.type==="open") return `<div><span class="tm">${esc(r.hm)}</span><span class="ti" style="color:var(--mut)">${esc(subj)} 앱 열기</span></div>`;
       const what = r.type==="learn" ? `${esc(MODE.learn)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}` : `${esc(MODE[r.mode]||r.mode)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}`;
       const sc = r.type==="learn" ? `${r.score}/${r.total}장` : `${r.score}/${r.total}`;
