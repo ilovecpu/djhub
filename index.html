@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>DJ Hub</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="DJ Hub">
+<meta name="theme-color" content="#f5f6f8">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1b1f27;--mut:#6b7280;--line:#e6e8ec;--good:#16a34a;--goodbg:#dcfce7;--warn:#d97706;--warnbg:#fef3c7;--bad:#dc2626;--acc:#2563eb}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI",Roboto,sans-serif;font-size:15px;min-height:100dvh}
+main{max-width:620px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px 40px}
+header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+header h1{font-size:20px;flex:1} header h1 small{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.ib{border:0;background:var(--card);border-radius:10px;width:38px;height:38px;font-size:17px;box-shadow:0 1px 2px #0001}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px #0000000d}
+.card h2{font-size:14px;color:var(--mut);font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.slot{border-radius:12px;padding:12px 8px;text-align:center;background:#f1f2f4}
+.slot .t{font-size:13px;color:var(--mut)} .slot .v{font-size:22px;margin:4px 0 2px} .slot .s{font-size:12px;color:var(--mut);min-height:16px}
+.slot.ok{background:var(--goodbg)} .slot.ok .s{color:#166534}
+.slot.open{background:var(--warnbg)} .slot.open .s{color:#92400e}
+.slot.now{outline:2px solid var(--acc);outline-offset:-2px}
+.meta{font-size:12px;color:var(--mut);margin-top:10px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:20px} .stats span{font-size:11px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mut);font-weight:500;text-align:center;padding:4px 2px}
+td{padding:8px 2px;border-top:1px solid var(--line);text-align:center}
+td:first-child,th:first-child{text-align:left}
+tr.day{cursor:pointer} tr.day:active{background:#f3f4f6} tr.sel td{background:#eff6ff}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #d1d5db;vertical-align:middle}
+.dot.ok{background:var(--good);border-color:var(--good)} .dot.open{border-color:var(--warn);background:var(--warnbg)}
+.we{color:var(--mut)}
+.list>div{display:flex;gap:10px;padding:9px 0;border-top:1px solid var(--line);align-items:baseline}
+.list>div:first-child{border-top:0}
+.list .tm{font-variant-numeric:tabular-nums;color:var(--mut);width:44px;flex:none}
+.list .ti{flex:1} .list .ti small{display:block;color:var(--mut);font-size:12px}
+.list .sc{font-weight:700;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eef2ff;color:#3730a3;margin-left:4px}
+.pill.q{background:#fee2e2;color:#991b1b}
+.chips{display:flex;flex-wrap:wrap;gap:6px} .chips span{background:#f1f2f4;border-radius:8px;padding:5px 9px;font-size:13px} .chips b{margin-left:4px;color:var(--bad)}
+.sub{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)} .sub:first-child{border-top:0}
+.empty{color:var(--mut);text-align:center;padding:16px 0;font-size:14px}
+form.lock{max-width:320px;margin:18vh auto 0;text-align:center}
+form.lock h1{font-size:22px;margin-bottom:6px} form.lock p{color:var(--mut);font-size:13px;margin-bottom:18px}
+input{width:100%;font-size:18px;padding:12px;border-radius:12px;border:1px solid var(--line);background:#fff;text-align:center;margin-bottom:10px}
+input.url{font-size:13px;text-align:left}
+.btn{width:100%;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;background:var(--acc);color:#fff}
+.btn.ghost{background:#e5e7eb;color:var(--ink)}
+.err{color:var(--bad);font-size:13px;min-height:18px;margin-bottom:6px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 6px;text-align:left}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ===== Config ===== */
+// Apps Script web app URL (/exec). Can also be set on the settings screen.
+const DEFAULT_ENDPOINT = "";
+const SLOTS = [ // local hour ranges
+  {k:"am",  name:"아침", from:5,  to:12},
+  {k:"pm",  name:"오후", from:12, to:18},
+  {k:"eve", name:"저녁", from:18, to:29}  // 18:00–04:59 (after midnight counts as evening)
+];
+const MODE = {quiz:"퀴즈",train:"아침 기차 런",place:"자리 찾기",test:"시험",learn:"카드 학습"};
+const SUBJECT_KO = {"Periodic Table":"주기율표"};
+
+/* ===== Storage ===== */
+const st = {
+  get:k=>localStorage.getItem("djhub-"+k)||"",
+  set:(k,v)=>localStorage.setItem("djhub-"+k,v),
+  del:k=>localStorage.removeItem("djhub-"+k)
+};
+const endpoint = ()=>st.get("endpoint")||DEFAULT_ENDPOINT;
+const $ = s=>document.querySelector(s);
+const app = $("#app");
+const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ===== Data ===== */
+let ROWS = [], SEL = null;
+async function fetchRows(pin){
+  const u = endpoint();
+  if(!u) throw new Error("noendpoint");
+  const r = await fetch(`${u}?pin=${encodeURIComponent(pin)}&days=90&_=${Date.now()}`);
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error||"error");
+  return j.rows.map(norm).sort((a,b)=>b.t-a.t);
+}
+function norm(r){
+  const [d,hm] = String(r.local||"").split(" ");
+  const h = +(hm||"0").split(":")[0];
+  let extra = {}; try{ extra = JSON.parse(r.extra||"{}") }catch(e){}
+  let day = d;
+  if(h < 5){ const x = new Date(d+"T12:00:00"); x.setDate(x.getDate()-1); day = ymd(x); } // 0–4am → previous evening
+  const slot = SLOTS.find(s=>{const hh = h<5?h+24:h; return hh>=s.from && hh<s.to}).k;
+  return {...r, day, hm, h, slot, extra, t:new Date(r.ts).getTime(),
+    score:+r.score||0, total:+r.total||0, secs:+r.secs||0, done:String(r.done).toLowerCase()!=="false",
+    active: r.type==="game"||r.type==="learn"};
+}
+const ymd = x=>`${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;
+function todayKey(){ const n=new Date(); if(n.getHours()<5) n.setDate(n.getDate()-1); return ymd(n); }
+const mins = s=>Math.round(s/60);
+function summarize(rows){
+  const act = rows.filter(r=>r.active);
+  const games = act.filter(r=>r.type==="game"&&r.total>0);
+  const sc = games.reduce((a,r)=>a+r.score,0), tot = games.reduce((a,r)=>a+r.total,0);
+  return {n:act.length, games:games.length, secs:act.reduce((a,r)=>a+r.secs,0), acc: tot?Math.round(sc/tot*100):null, opened:rows.length>0};
+}
+function slotState(rows){
+  const s = summarize(rows);
+  return s.n ? "ok" : s.opened ? "open" : "";
+}
+
+/* ===== Screens ===== */
+function lockScreen(msg){
+  app.innerHTML = `<form class="lock" id="f"><h1>🔒 DJ Hub</h1><p>PIN을 입력하세요</p>
+    <input id="pin" type="password" inputmode="text" autocomplete="current-password" autofocus>
+    <div class="err">${esc(msg||"")}</div><button class="btn">열기</button>
+    ${endpoint()?"":`<p style="margin-top:14px">아직 기록 주소가 설정되지 않았어요. <a href="#" id="cfg">설정</a></p>`}</form>`;
+  $("#f").onsubmit = async ev=>{ev.preventDefault(); const pin=$("#pin").value.trim(); if(!pin) return;
+    $(".err").textContent="확인 중…";
+    try{ ROWS = await fetchRows(pin); st.set("pin",pin); SEL=null; dash(); }
+    catch(e){ $(".err").textContent = e.message==="pin"?"PIN이 맞지 않아요.":e.message==="noendpoint"?"기록 주소를 먼저 설정하세요.":"연결할 수 없어요. 인터넷을 확인하세요."; }
+  };
+  const c=$("#cfg"); if(c) c.onclick=e=>{e.preventDefault(); settings();};
+}
+
+function settings(){
+  app.innerHTML = `<header><button class="ib" id="bk">←</button><h1>설정</h1></header>
+   <div class="card"><label>기록 주소 (Apps Script 웹 앱 URL, /exec 로 끝남)</label>
+    <input class="url" id="ep" value="${esc(endpoint())}" placeholder="https://script.google.com/macros/s/…/exec">
+    <button class="btn" id="sv">저장</button>
+    <label style="margin-top:20px">이 기기에서 로그아웃 (PIN 지우기)</label>
+    <button class="btn ghost" id="lo">로그아웃</button></div>`;
+  $("#bk").onclick = ()=> st.get("pin")?load():lockScreen();
+  $("#sv").onclick = ()=>{ const v=$("#ep").value.trim(); v?st.set("endpoint",v):st.del("endpoint"); st.get("pin")?load():lockScreen(); };
+  $("#lo").onclick = ()=>{ st.del("pin"); ROWS=[]; lockScreen(); };
+}
+
+async function load(){
+  const pin = st.get("pin"); if(!pin) return lockScreen();
+  if(!ROWS.length) app.innerHTML = `<div class="empty" style="margin-top:30vh">불러오는 중…</div>`;
+  try{ ROWS = await fetchRows(pin); dash(); }
+  catch(e){ if(e.message==="pin"){ st.del("pin"); lockScreen("PIN이 바뀌었어요. 다시 입력하세요."); } else if(ROWS.length){ dash("오프라인: 마지막으로 불러온 기록이에요."); } else lockScreen("연결할 수 없어요. 인터넷을 확인하세요."); }
+}
+
+function ago(t){
+  const m = Math.round((Date.now()-t)/60000);
+  if(m<1) return "방금"; if(m<60) return `${m}분 전`; const h=Math.round(m/60); if(h<24) return `${h}시간 전`; return `${Math.round(h/24)}일 전`;
+}
+const WD = ["일","월","화","수","목","금","토"];
+function dayLabel(k){ const d=new Date(k+"T12:00:00"); return `${d.getMonth()+1}/${d.getDate()} <span class="we">${WD[d.getDay()]}</span>`; }
+
+function dash(note){
+  const tk = todayKey();
+  const byDay = {}; ROWS.forEach(r=>{(byDay[r.day]=byDay[r.day]||[]).push(r)});
+  const today = byDay[tk]||[];
+  const nh = new Date().getHours(), nowSlot = SLOTS.find(s=>{const hh=nh<5?nh+24:nh; return hh>=s.from&&hh<s.to}).k;
+
+  // streak: consecutive days (ending today or yesterday) with real activity
+  let streak=0; { const d=new Date(tk+"T12:00:00"); if(!summarize(today).n) d.setDate(d.getDate()-1);
+    while(summarize(byDay[ymd(d)]||[]).n){ streak++; d.setDate(d.getDate()-1); } }
+
+  const last14 = []; { const d=new Date(tk+"T12:00:00"); for(let i=0;i<14;i++){ last14.push(ymd(d)); d.setDate(d.getDate()-1);} }
+  const week = last14.slice(0,7).flatMap(k=>byDay[k]||[]);
+  const ws = summarize(week), wDays = last14.slice(0,7).filter(k=>summarize(byDay[k]||[]).n).length;
+
+  const subj = {}; week.filter(r=>r.active).forEach(r=>{const s=r.subject||r.app||"?"; (subj[s]=subj[s]||[]).push(r)});
+
+  const wrong = {}; ROWS.filter(r=>r.t>Date.now()-14*864e5).forEach(r=>(r.extra.wrong||[]).forEach(w=>{wrong[w]=(wrong[w]||0)+1}));
+  const topWrong = Object.entries(wrong).sort((a,b)=>b[1]-a[1]).slice(0,12);
+
+  const lastAny = ROWS[0], lastRecv = ROWS.reduce((m,r)=>Math.max(m,new Date(r.received).getTime()||0),0);
+  const latestStat = ROWS.find(r=>r.extra&&r.extra.mastered!==undefined);
+
+  const selKey = SEL||tk, selRows = (byDay[selKey]||[]).slice().sort((a,b)=>a.t-b.t);
+
+  app.innerHTML = `
+  <header><h1>📊 YSchool<small>연성이 공부 기록</small></h1>
+    <button class="ib" id="rf" title="새로고침">↻</button><button class="ib" id="cf" title="설정">⚙︎</button></header>
+  ${note?`<div class="card" style="background:var(--warnbg);font-size:13px">${esc(note)}</div>`:""}
+
+  <div class="card"><h2><span>오늘 · ${dayLabel(tk)}</span><span>${streak?`🔥 ${streak}일 연속`:""}</span></h2>
+    <div class="slots">${SLOTS.map(s=>{const rs=today.filter(r=>r.slot===s.k), st=slotState(rs), sm=summarize(rs);
+      return `<div class="slot ${st} ${s.k===nowSlot?"now":""}"><div class="t">${s.name}</div>
+        <div class="v">${st==="ok"?"✅":st==="open"?"👀":"—"}</div>
+        <div class="s">${st==="ok"?`${Math.max(1,mins(sm.secs))}분 · ${sm.n}회${sm.acc!==null?` · ${sm.acc}%`:""}`:st==="open"?"열기만 함":"기록 없음"}</div></div>`}).join("")}</div>
+    <div class="meta">${lastAny?`마지막 활동 ${esc(lastAny.local.slice(5))} (${ago(lastAny.t)})`:"아직 기록이 없어요"}${lastRecv?` · 서버 수신 ${ago(lastRecv)}`:""}<br>
+      기차 안에서 오프라인이면, 휴대폰이 다시 연결될 때 기록이 들어와요.</div>
+  </div>
+
+  <div class="card"><h2><span>최근 7일</span></h2>
+    <div class="stats"><div><b>${wDays}/7</b><span>공부한 날</span></div><div><b>${mins(ws.secs)}</b><span>분</span></div>
+      <div><b>${ws.n}</b><span>게임·학습</span></div><div><b>${ws.acc===null?"–":ws.acc+"%"}</b><span>정답률</span></div></div>
+    ${latestStat?`<div class="meta">⚗️ 주기율표: 118개 중 <b>${latestStat.extra.mastered}</b>개 마스터 · 총 ${latestStat.extra.xpTotal??"–"} XP</div>`:""}
+  </div>
+
+  <div class="card"><h2><span>최근 14일</span><span style="font-weight:400">눌러서 자세히</span></h2>
+    <table><tr><th>날짜</th>${SLOTS.map(s=>`<th>${s.name}</th>`).join("")}<th>분</th><th>정답률</th></tr>
+    ${last14.map(k=>{const rs=byDay[k]||[], sm=summarize(rs);
+      return `<tr class="day ${k===selKey?"sel":""}" data-k="${k}"><td>${dayLabel(k)}</td>
+        ${SLOTS.map(s=>`<td><span class="dot ${slotState(rs.filter(r=>r.slot===s.k))}"></span></td>`).join("")}
+        <td>${sm.n?Math.max(1,mins(sm.secs)):"–"}</td><td>${sm.acc===null?"–":sm.acc+"%"}</td></tr>`}).join("")}
+    </table>
+    <div class="meta"><span class="dot ok"></span> 공부함 &nbsp; <span class="dot open"></span> 열기만 함 &nbsp; <span class="dot"></span> 없음</div>
+  </div>
+
+  <div class="card" id="detail"><h2><span>${dayLabel(selKey)} 기록</span></h2>
+    ${selRows.length? `<div class="list">${selRows.map(r=>{
+      const subj = SUBJECT_KO[r.subject]||r.subject||"";
+      if(r.type==="open") return `<div><span class="tm">${esc(r.hm)}</span><span class="ti" style="color:var(--mut)">${esc(subj)} 앱 열기</span></div>`;
+      const what = r.type==="learn" ? `${esc(MODE.learn)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}` : `${esc(MODE[r.mode]||r.mode)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}`;
+      const sc = r.type==="learn" ? `${r.score}/${r.total}장` : `${r.score}/${r.total}`;
+      const wr = (r.extra.wrong||[]).length?`<small>틀림: ${r.extra.wrong.map(esc).join(", ")}</small>`:"";
+      return `<div><span class="tm">${esc(r.hm)}</span><span class="ti">${what}${r.done?"":`<span class="pill q">중간에 그만둠</span>`}
+        <small>${esc(subj)} · ${Math.max(1,mins(r.secs))}분</small>${wr}</span><span class="sc">${sc}</span></div>`}).join("")}</div>`
+      : `<div class="empty">이 날은 기록이 없어요</div>`}
+  </div>
+
+  ${Object.keys(subj).length>1?`<div class="card"><h2><span>과목별 (최근 7일)</span></h2>${Object.entries(subj).map(([s,rs])=>{const sm=summarize(rs);
+      return `<div class="sub"><span>${esc(SUBJECT_KO[s]||s)}</span><span>${mins(sm.secs)}분 · ${sm.n}회${sm.acc!==null?` · ${sm.acc}%`:""}</span></div>`}).join("")}</div>`:""}
+
+  ${topWrong.length?`<div class="card"><h2><span>최근 14일 자주 틀린 것</span></h2>
+    <div class="chips">${topWrong.map(([w,n])=>`<span>${esc(w)}<b>${n}</b></span>`).join("")}</div></div>`:""}
+  `;
+  $("#rf").onclick = load; $("#cf").onclick = settings;
+  document.querySelectorAll("tr.day").forEach(tr=>tr.onclick=()=>{SEL=tr.dataset.k; dash(note); $("#detail").scrollIntoView({behavior:"smooth",block:"start"});});
+}
+
+/* ===== Start ===== */
+st.get("pin") ? load() : lockScreen();
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible" && st.get("pin")) load(); });
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
