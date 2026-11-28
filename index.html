@@ -43,7 +43,7 @@ tr.day{cursor:pointer} tr.day:active{background:#f3f4f6} tr.sel td{background:#e
 .list .ti{flex:1} .list .ti small{display:block;color:var(--mut);font-size:12px}
 .list .sc{font-weight:700;font-variant-numeric:tabular-nums}
 .pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:#eef2ff;color:#3730a3;margin-left:4px}
-.pill.q{background:#fee2e2;color:#991b1b}
+.pill.q{background:#fee2e2;color:#991b1b} .pill.w{background:#fef3c7;color:#92400e;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:6px} .chips span{background:#f1f2f4;border-radius:8px;padding:5px 9px;font-size:13px} .chips b{margin-left:4px;color:var(--bad)}
 .sub{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)} .sub:first-child{border-top:0}
 .empty{color:var(--mut);text-align:center;padding:16px 0;font-size:14px}
@@ -68,7 +68,7 @@ const SLOTS = [ // local hour ranges
   {k:"pm",  name:"오후", from:12, to:18},
   {k:"eve", name:"저녁", from:18, to:29}  // 18:00–04:59 (after midnight counts as evening)
 ];
-const MODE = {quiz:"퀴즈",train:"아침 기차 런",place:"자리 찾기",test:"시험",learn:"카드 학습"};
+const MODE = {final:"🏆 최종 퀘스트",quiz:"퀴즈",train:"아침 기차 런",place:"자리 찾기",test:"시험",learn:"카드 학습"};
 const SUBJECT_KO = {"Periodic Table":"주기율표"};
 
 /* ===== Storage ===== */
@@ -179,6 +179,9 @@ function dash(note){
   const lastAny = ROWS[0], lastRecv = ROWS.reduce((m,r)=>Math.max(m,new Date(r.received).getTime()||0),0);
   const latestStat = ROWS.find(r=>r.extra&&r.extra.mastered!==undefined);
   const recentReset = ROWS.find(r=>r.type==="reset" && r.t>Date.now()-7*864e5);
+  const finals = ROWS.filter(r=>r.mode==="final");
+  const wins = finals.filter(r=>r.extra.won), recentWin = wins.find(r=>r.t>Date.now()-14*864e5);
+  const fBest = finals.reduce((m,r)=>Math.max(m,r.score),0), fLast = finals[0], fWeek = finals.filter(r=>r.t>Date.now()-7*864e5).length;
 
   const selKey = SEL||tk, selRows = (byDay[selKey]||[]).slice().sort((a,b)=>a.t-b.t);
 
@@ -186,6 +189,7 @@ function dash(note){
   <header><h1>📊 YSchool<small>연성이 공부 기록</small></h1>
     <button class="ib" id="rf" title="새로고침">↻</button><button class="ib" id="cf" title="설정">⚙︎</button></header>
   ${note?`<div class="card" style="background:var(--warnbg);font-size:13px">${esc(note)}</div>`:""}
+  ${recentWin?`<div class="card" style="background:linear-gradient(135deg,#fff8d6,#ffd54a);font-size:14px">🏆 <b>${esc(recentWin.local.slice(5))} 최종 퀘스트 성공!</b><br>118개 모두 한 번도 안 틀리고 맞혔어요 · ${Math.max(1,mins(recentWin.secs))}분. 어워드를 줄 시간이에요!</div>`:""}
   ${recentReset?`<div class="card" style="background:#fee2e2;font-size:13px">⚠️ ${esc(recentReset.local.slice(5))}에 ${esc(SUBJECT_KO[recentReset.subject]||recentReset.subject)} 진도가 초기화됐어요 (${recentReset.mode==="all"?"전체":`스테이지 ${esc(recentReset.stage)}`}).</div>`:""}
 
   <div class="card"><h2><span>오늘 · ${dayLabel(tk)}</span><span>${streak?`🔥 ${streak}일 연속`:""}</span></h2>
@@ -202,6 +206,12 @@ function dash(note){
       <div><b>${ws.n}</b><span>게임·학습</span></div><div><b>${ws.acc===null?"–":ws.acc+"%"}</b><span>정답률</span></div></div>
     ${latestStat?`<div class="meta">⚗️ 주기율표: 118개 중 <b>${latestStat.extra.mastered}</b>개 마스터 · 총 ${latestStat.extra.xpTotal??"–"} XP</div>`:""}
   </div>
+
+  ${finals.length?`<div class="card"><h2><span>🏆 최종 퀘스트 (주기율표 118개)</span></h2>
+    <div class="stats"><div><b>${finals.length}</b><span>도전</span></div><div><b>${fWeek}</b><span>이번 주</span></div>
+      <div><b>${fBest}</b><span>최고 연속</span></div><div><b>${wins.length?"✅":"–"}</b><span>${wins.length?esc(wins[wins.length-1].local.slice(5,10))+" 첫 성공":"아직"}</span></div></div>
+    ${fLast?`<div class="meta">마지막 도전 ${esc(fLast.local.slice(5))}: ${fLast.extra.won?"성공 🏆":fLast.extra.quit?`${fLast.score}개에서 포기`:`${fLast.score}개 연속 정답 후 ${esc(fLast.extra.failedOn)}에서 탈락 ("${esc(fLast.extra.given)}" → ${esc(fLast.extra.answer)})`}</div>`:""}
+  </div>`:""}
 
   <div class="card"><h2><span>최근 14일</span><span style="font-weight:400">눌러서 자세히</span></h2>
     <table><tr><th>날짜</th>${SLOTS.map(s=>`<th>${s.name}</th>`).join("")}<th>분</th><th>정답률</th></tr>
@@ -221,8 +231,10 @@ function dash(note){
       if(r.type==="open") return `<div><span class="tm">${esc(r.hm)}</span><span class="ti" style="color:var(--mut)">${esc(subj)} 앱 열기</span></div>`;
       const what = r.type==="learn" ? `${esc(MODE.learn)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}` : `${esc(MODE[r.mode]||r.mode)}${r.stage?` · 스테이지 ${esc(r.stage)}`:""}`;
       const sc = r.type==="learn" ? `${r.score}/${r.total}장` : `${r.score}/${r.total}`;
-      const wr = (r.extra.wrong||[]).length?`<small>틀림: ${r.extra.wrong.map(esc).join(", ")}</small>`:"";
-      return `<div><span class="tm">${esc(r.hm)}</span><span class="ti">${what}${r.done?"":`<span class="pill q">중간에 그만둠</span>`}
+      const wr = r.mode==="final" ? (r.extra.won?"":r.extra.failedOn?`<small>탈락: ${esc(r.extra.failedOn)} · 입력 "${esc(r.extra.given)}" → 정답 ${esc(r.extra.answer)}</small>`:"")
+        : (r.extra.wrong||[]).length?`<small>틀림: ${r.extra.wrong.map(esc).join(", ")}</small>`:"";
+      const badge = r.mode==="final" && r.extra.won ? `<span class="pill w">성공! 🏆</span>` : "";
+      return `<div><span class="tm">${esc(r.hm)}</span><span class="ti">${what}${badge}${r.done?"":`<span class="pill q">중간에 그만둠</span>`}
         <small>${esc(subj)} · ${Math.max(1,mins(r.secs))}분</small>${wr}</span><span class="sc">${sc}</span></div>`}).join("")}</div>`
       : `<div class="empty">이 날은 기록이 없어요</div>`}
   </div>
